@@ -42,5 +42,4 @@ Download `DifferPix.zip` from Releases, unzip, and drag to `/Applications`.
 | Scroll | Zoom in/out |
 | Drag | Pan image |
 
-## License
-MIT
+
