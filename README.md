@@ -31,6 +31,21 @@ Download `DifferPix.zip` from Releases, unzip, and drag to `/Applications`.
 
 > **Note:** On first run, right-click → Open, or run: `xattr -cr /Applications/DifferPix.app`
 
+## Image Naming
+
+Images are matched across directories using the **first 10 characters** of the filename (case-insensitive).
+
+**Example:**
+```
+original/   →  photo12345_original.jpg
+model1/     →  photo12345_v1.png
+model2/     →  photo12345_enhanced.jpg
+```
+
+All three match on `"photo12345"` and will be shown together.
+
+**Tip:** Use UUIDs or consistent prefixes for reliable matching.
+
 ## Controls
 
 | Key | Action |
