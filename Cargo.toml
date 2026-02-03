@@ -10,6 +10,7 @@ egui_extras = { version = "0.31", features = ["all_loaders", "image"] }
 image = "0.25"
 rfd = "0.15"  # Native file dialogs
 rayon = "1.10"  # Parallel processing
+kamadak-exif = "0.5"  # EXIF orientation
 
 [profile.release]
 opt-level = 3

@@ -1,10 +1,12 @@
 use eframe::egui;
 use egui::{ColorImage, TextureHandle, TextureOptions, Vec2, Pos2, Rect, Sense};
-use image::{DynamicImage, GenericImageView};
+use image::{DynamicImage, imageops};
 use rfd::FileDialog;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::fs::File;
+use std::io::BufReader;
 
 fn main() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
@@ -160,6 +162,9 @@ impl DifferPixApp {
         }
         
         if let Ok(img) = image::open(path) {
+            // Apply EXIF orientation
+            let img = self.apply_exif_orientation(path, img);
+            
             let rgba = img.to_rgba8();
             let size = [rgba.width() as usize, rgba.height() as usize];
             let pixels = rgba.into_raw();
@@ -169,6 +174,37 @@ impl DifferPixApp {
             return Some(arc);
         }
         None
+    }
+    
+    /// Read EXIF orientation and apply rotation/flip
+    fn apply_exif_orientation(&self, path: &PathBuf, img: DynamicImage) -> DynamicImage {
+        let file = match File::open(path) {
+            Ok(f) => f,
+            Err(_) => return img,
+        };
+        
+        let mut bufreader = BufReader::new(&file);
+        let exif_reader = exif::Reader::new();
+        let exif = match exif_reader.read_from_container(&mut bufreader) {
+            Ok(e) => e,
+            Err(_) => return img,
+        };
+        
+        let orientation = exif.get_field(exif::Tag::Orientation, exif::In::PRIMARY)
+            .and_then(|f| f.value.get_uint(0))
+            .unwrap_or(1);
+        
+        match orientation {
+            1 => img, // Normal
+            2 => img.fliph(), // Flip horizontal
+            3 => img.rotate180(), // Rotate 180
+            4 => img.flipv(), // Flip vertical
+            5 => img.rotate90().fliph(), // Rotate 90 CW + flip horizontal
+            6 => img.rotate90(), // Rotate 90 CW
+            7 => img.rotate270().fliph(), // Rotate 270 CW + flip horizontal
+            8 => img.rotate270(), // Rotate 270 CW
+            _ => img,
+        }
     }
     
     fn get_texture(&mut self, ctx: &egui::Context, path: &PathBuf) -> Option<TextureHandle> {
@@ -365,9 +401,19 @@ impl DifferPixApp {
                         self.pan_offset += response.drag_delta();
                     }
                     
+                    // Mouse-centered zoom
                     let scroll = ui.input(|i| i.raw_scroll_delta.y);
                     if response.hovered() && scroll != 0.0 {
-                        self.zoom = (self.zoom * (1.0 + scroll * 0.001)).clamp(0.1, 10.0);
+                        if let Some(mouse_pos) = ui.input(|i| i.pointer.hover_pos()) {
+                            let old_zoom = self.zoom;
+                            self.zoom = (self.zoom * (1.0 + scroll * 0.002)).clamp(0.1, 10.0);
+                            
+                            // Adjust pan to keep mouse point stationary
+                            let center = response.rect.center();
+                            let mouse_offset = mouse_pos - center - self.pan_offset;
+                            let zoom_factor = self.zoom / old_zoom;
+                            self.pan_offset -= mouse_offset * (zoom_factor - 1.0);
+                        }
                     }
                 });
             }
@@ -455,9 +501,19 @@ impl DifferPixApp {
             self.pan_offset += response.drag_delta();
         }
         
+        // Mouse-centered zoom
         let scroll = ui.input(|i| i.raw_scroll_delta.y);
         if response.hovered() && scroll != 0.0 {
-            self.zoom = (self.zoom * (1.0 + scroll * 0.001)).clamp(0.1, 10.0);
+            if let Some(mouse_pos) = ui.input(|i| i.pointer.hover_pos()) {
+                let old_zoom = self.zoom;
+                self.zoom = (self.zoom * (1.0 + scroll * 0.002)).clamp(0.1, 10.0);
+                
+                // Adjust pan to keep mouse point stationary
+                let center = response.rect.center();
+                let mouse_offset = mouse_pos - center - self.pan_offset;
+                let zoom_factor = self.zoom / old_zoom;
+                self.pan_offset -= mouse_offset * (zoom_factor - 1.0);
+            }
         }
     }
 }
